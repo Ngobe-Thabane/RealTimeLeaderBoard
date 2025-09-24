@@ -1,0 +1,206 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Leaderboard API",
+    "version": "1.1.0",
+    "description": "A real-time leaderboard API with Redis, supporting multi-game leaderboards, accumulated scores, daily/weekly/monthly modes, pagination, around-me ranking, cheat detection, and tie handling."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000/api",
+      "description": "Local development server"
+    }
+  ],
+  "paths": {
+    "/score": {
+      "post": {
+        "summary": "Submit or update user score",
+        "description": "Adds score to the leaderboard (accumulated). Supports multiple games and leaderboard types. Cheat detection rejects submissions exceeding maximum allowed score.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "gameId": { "type": "string", "example": "chess" },
+                  "username": { "type": "string", "example": "Alice" },
+                  "score": { "type": "number", "example": 500 },
+                  "type": {
+                    "type": "string",
+                    "enum": ["global", "daily", "weekly", "monthly"],
+                    "default": "global"
+                  }
+                },
+                "required": ["gameId", "username", "score"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Score added successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "gameId": { "type": "string" },
+                    "username": { "type": "string" },
+                    "score": { "type": "number" },
+                    "rank": {
+                      "type": "integer",
+                      "description": "Player's rank in the leaderboard. Ties are given the same rank."
+                    },
+                    "type": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload or cheating detected (e.g. score too high).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Cheating detected: max score per submission is 10000"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leaderboard": {
+      "get": {
+        "summary": "Get leaderboard with pagination",
+        "description": "Fetches leaderboard entries by page and page size for a specific game.",
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Game identifier (e.g. chess, racing)."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": { "type": "integer", "default": 1 },
+            "description": "Page number."
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": { "type": "integer", "default": 10 },
+            "description": "Number of results per page."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["global", "daily", "weekly", "monthly"],
+              "default": "global"
+            },
+            "description": "Leaderboard type."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Leaderboard entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "username": { "type": "string" },
+                      "score": { "type": "number" },
+                      "rank": {
+                        "type": "integer",
+                        "description": "Rank in leaderboard. Players with the same score share the same rank."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Missing or invalid gameId" }
+        }
+      }
+    },
+    "/around/{username}": {
+      "get": {
+        "summary": "Get leaderboard entries around a user",
+        "description": "Fetches leaderboard entries around a specific user for a game.",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Username to center results around."
+          },
+          {
+            "name": "gameId",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Game identifier (e.g. chess, racing)."
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "schema": { "type": "integer", "default": 2 },
+            "description": "Number of entries before and after the user."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["global", "daily", "weekly", "monthly"],
+              "default": "global"
+            },
+            "description": "Leaderboard type."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Leaderboard entries around the user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "username": { "type": "string" },
+                      "score": { "type": "number" },
+                      "rank": {
+                        "type": "integer",
+                        "description": "Rank in leaderboard. Players with the same score share the same rank."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Missing gameId" },
+          "404": { "description": "User not found" }
+        }
+      }
+    }
+  },
+  "components": {}
+}
